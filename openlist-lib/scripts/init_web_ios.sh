@@ -84,27 +84,19 @@ else
     # Check if jq is available
     if command -v jq >/dev/null 2>&1; then
         echo "Using jq to parse JSON..."
-        DOWNLOAD_URL=$(echo "$RELEASE_INFO" | jq -r '.assets[] | select(.browser_download_url | test("openlist-frontend-dist.*\\.tar\\.gz$") and (test("openlist-frontend-dist-lite") | not)) | .browser_download_url')
+        DOWNLOAD_URL=$(echo "$RELEASE_INFO" | jq -r 'first(.assets[] | .browser_download_url | select(test("/openlist-frontend-mobile-v[^/]*[.]tar[.]gz$"))) // empty')
         echo "jq found URL: $DOWNLOAD_URL"
     else
         echo "jq not available, using grep/sed to parse JSON..."
-        # More robust fallback parsing without jq
-        # Look for openlist-frontend-dist-v*.tar.gz but not lite version
-        DOWNLOAD_URL=$(echo "$RELEASE_INFO" | grep -o '"browser_download_url":"[^"]*openlist-frontend-dist-v[^"]*\.tar\.gz"' | grep -v 'lite' | head -1 | sed 's/.*"browser_download_url":"\([^"]*\)".*/\1/')
+        # Look for the dedicated mobile archive only
+        DOWNLOAD_URL=$(echo "$RELEASE_INFO" | grep -o '"browser_download_url"[[:space:]]*:[[:space:]]*"[^"]*/openlist-frontend-mobile-v[^/"]*\.tar\.gz"' | head -1 | sed 's/^[^"]*"browser_download_url"[[:space:]]*:[[:space:]]*"\([^"]*\)"$/\1/')
         echo "grep/sed found URL: $DOWNLOAD_URL"
-        
-        # If the above doesn't work, try a more general pattern
-        if [ -z "$DOWNLOAD_URL" ] || [ "$DOWNLOAD_URL" = "null" ]; then
-            echo "Trying more general pattern..."
-            DOWNLOAD_URL=$(echo "$RELEASE_INFO" | grep -o '"browser_download_url":"[^"]*openlist-frontend-dist[^"]*\.tar\.gz"' | grep -v 'lite' | head -1 | sed 's/.*"browser_download_url":"\([^"]*\)".*/\1/')
-            echo "General pattern found URL: $DOWNLOAD_URL"
-        fi
     fi
 fi
 
 # Validate download URL
 if [ -z "$DOWNLOAD_URL" ] || [ "$DOWNLOAD_URL" = "null" ]; then
-    echo "Error: Could not determine download URL from API response"
+    echo "Error: Dedicated mobile frontend archive not found in release assets"
     echo "API response preview:"
     echo "$RELEASE_INFO" | head -20
     exit 1
